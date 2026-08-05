@@ -2,30 +2,6 @@
 
 This folder contains my implementation of GPT-2 (124M) from scratch, following Andrej Karpathy's ["Let's reproduce GPT-2"](https://www.youtube.com/watch?v=l8pRSuU81PU&t=1388s) video tutorial. Like in the video, I first achieved a baseline that surpasses the original GPT-2 (124M) performance. Building on this, I then tried a few different data and architecture optimizations to push the validation loss and HellaSwag accuracy even further.
 
-![GPT-2 Implementations Comparison](images/gpt-2-implement-compare.png)
-
-The plot above compares the baseline implementation (which already surpassed the original GPT-2 performance) with my **best-performing experiment, `gpt2-rope`**. It incorporates multiple improvements including RoPE, global data shuffling, and an optimized learning rate schedule. This configuration pushed `validation loss` to **2.987** and `HellaSwag accuracy` to **0.320**.
-
-## Experiments
-
-| Experiment | Min Validation Loss | Max HellaSwag Acc | Description |
-|------------|---------------------|-------------------|-------------|
-| gpt2-baseline | 3.065753 | 0.303724 | Original GPT-2 architecture |
-| gpt2-periodicity-fix | 3.063873 | 0.305517 | Fixed data loading periodicity |
-| gpt2-lr-inc | 3.021046 | 0.315475 | Increased learning rate by 3x and reduced warmup steps |
-| gpt2-global-datafix | 3.004503 | 0.316869 | Used global shuffling with better indexing |
-| gpt2-rope | **2.987392** | **0.320155** | Replaced learned embeddings with RoPE |
-| gpt2-swiglu<sup>*</sup>  | 3.031061 | 0.317467 | Replaced FFN with SwiGLU-FFN activation |
-
-- You can view detailed training metrics and curves on W&B: [link](https://wandb.ai/garg-aayush/pre-training/)
-- You can also find the data and checkpoints here:
-  - Dataset (training and validation): [Google Drive](https://drive.google.com/drive/folders/1FGHKpY0_jJmSR_j7ki4oyoxK-fJgldgG?usp=sharing)
-  - Best checkpoints for each experiment: [Google Drive](https://drive.google.com/drive/folders/1S9mFDMG3ZPjA-JGdx_814T_NCVSjUJO-?usp=sharing)
-- All experiments were trained on ~10B tokens for **1 epoch** on the [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu) dataset
-- Training was performed on 4× H100 80GB SXM GPUs on [RunPod](https://runpod.io/)
-- <sup>*</sup> `gpt2-swiglu` was stopped early at ~15K steps to save compute costs
-
-
 ### Experiments Details
 
 #### 1. `gpt2-baseline`: Baseline implementation
@@ -159,17 +135,4 @@ gpt-2/
 ```
 
 
-## To do
 
-- [ ] Fix the global shuffling bug
-- [ ] Add checkpoint resuming logic
-- [ ] Run the best configuration for multiple epochs and T=2048 (GPT-3 settings)
-- [ ] Add inference script for text generation
-- [ ] MFUs are low; try to improve them
-
-
-
-## Updates
-
-### Sep 24th, 2025
-- Completed the first version of the GPT-2 implementation from scratch along with the comparison plots.
