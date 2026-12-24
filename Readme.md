@@ -1,138 +1,121 @@
-# GPT-2 Implementation from Scratch and More...
+# GPT-2 Implementation (study copy)
 
-This folder contains my implementation of GPT-2 (124M) from scratch, following Andrej Karpathy's ["Let's reproduce GPT-2"](https://www.youtube.com/watch?v=l8pRSuU81PU&t=1388s) video tutorial. Like in the video, I first achieved a baseline that surpasses the original GPT-2 (124M) performance. Building on this, I then tried a few different data and architecture optimizations to push the validation loss and HellaSwag accuracy even further.
+This repository is a **study / learning copy** of Aayush Garg's GPT-2 (124M) reproduction and follow-on experiments. It is **not** an independent from-scratch implementation by Andrew Prakash.
 
-### Experiments Details
+The code, notes, notebooks, images, training logs, and reported metrics here match [garg-aayush/building-from-scratch](https://github.com/garg-aayush/building-from-scratch) `gpt-2/` (byte-identical aside from README edits made when this repo was published). The commit SHAs previously listed in this README (`301fb8c`, `6061123`, `f1d6c78`, `c952c26`, `2e339d1`, `b3dd4d8`) exist in that upstream history—authored by **garg-aayush**—and do **not** exist in this repository (this repo was published as a single squashed initial commit).
 
-#### 1. `gpt2-baseline`: Baseline implementation
-**Commit**: `301fb8c`
+## Attribution and credits
 
-- I started with a faithful reproduction of the GPT-2 (124M) architecture, implementing the original paper's design choices: GELU activation, learned positional embeddings, and pre-norm transformer blocks as per Andrej's video.
-- The baseline achieved a validation loss of 3.066, slightly better than OpenAI's reported performance.
+### Upstream project (primary source of this tree)
 
+- **Aayush Garg** — [building-from-scratch / gpt-2](https://github.com/garg-aayush/building-from-scratch/tree/main/gpt-2): GPT-2 (124M) baseline, data-loading fixes, LR experiments, RoPE, SwiGLU, Modal FineWeb preprocessing, lecture notes, play notebooks, plots, and W&B runs under [`garg-aayush/pre-training`](https://wandb.ai/garg-aayush/pre-training/).
+- Experiment commits in upstream (for reference; not present in this repo's history):
+  - [`301fb8c`](https://github.com/garg-aayush/building-from-scratch/commit/301fb8c) — baseline
+  - [`6061123`](https://github.com/garg-aayush/building-from-scratch/commit/6061123) — soft periodicity fix
+  - [`f1d6c78`](https://github.com/garg-aayush/building-from-scratch/commit/f1d6c78) — LR increase / shorter warmup
+  - [`c952c26`](https://github.com/garg-aayush/building-from-scratch/commit/c952c26) — global data shuffling
+  - [`2e339d1`](https://github.com/garg-aayush/building-from-scratch/commit/2e339d1) — RoPE
+  - [`b3dd4d8`](https://github.com/garg-aayush/building-from-scratch/commit/b3dd4d8) — SwiGLU FFN
 
-#### 2. `gpt2-periodicity-fix`: Soft periodicity fix for data loading
-**Commit**: `6061123`
-- As discussed in the video, the periodicity and sudden spikes in the loss curve were due to a data ordering issue.
-<p align="center">
-<img src="images/periodicity-fix-1.jpg" alt="Periodicity spikes in loss curve" width="500">
-</p>
+### Tutorial / reference implementation the upstream work follows
 
-- To address this, I implemented a soft periodicity fix for data loading that:
-    - Randomly shuffles the order of documents within each shard on every epoch
-    - Randomly shuffles the order of shards
-- You can find the implementation in the notebook [dataloader_periodicity_fix.ipynb](play-nbs/dataloader_periodicity_fix.ipynb).
-- This reduced the periodicity issue; however, the loss curve still exhibits some wiggles.
+- Andrej Karpathy — ["Let's reproduce GPT-2 (124M)"](https://www.youtube.com/watch?v=l8pRSuU81PU) video.
+- Andrej Karpathy — [`build-nanogpt`](https://github.com/karpathy/build-nanogpt) (companion code to that lecture). `hellaswag.py` here is copied from that repo; parts of the training loop and helpers follow the same patterns. Related: [`nanoGPT`](https://github.com/karpathy/nanoGPT) (MIT).
+- OpenAI — [GPT-2 paper](https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf) and [GPT-3 paper](https://arxiv.org/abs/2005.14165) (training hyperparameter reference used in the lecture/upstream notes).
+- Dataset: [FineWeb-Edu](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu) (HuggingFaceFW).
+- Eval: [HellaSwag](https://github.com/rowanz/hellaswag) (Rowan Zellers et al.).
 
+### What Andrew Prakash did in this repository
 
-#### 3. `gpt2-lr-inc`: Learning rate optimization
-**Commit**: `f1d6c78`
+- Rehosted Aayush's `gpt-2/` tree as a personal GitHub repo for study.
+- Edited the README (including removing the comparison table / W&B section that pointed at `garg-aayush`).
+- Did **not** author the model, training script, experiments, notes, notebooks, images, or the reported validation / HellaSwag numbers in this tree.
 
-- Following insights from the video, I experimented with more aggressive learning rates.
-    - Increased max learning rate by 3× and decreased warmup to ~285 steps
-- This led to a significant improvement, with validation loss dropping to 3.021 and HellaSwag accuracy rising to 0.3154.
+If you want the original project with full history and context, use [Aayush's `gpt-2` folder](https://github.com/garg-aayush/building-from-scratch/tree/main/gpt-2).
 
+## Upstream experiment summary (Aayush Garg)
 
-#### 4. `gpt2-global-datafix`: Global data shuffling
-**Commit**: `c952c26`
+Numbers and narrative below are from the upstream README / W&B project, retained here for convenience.
 
-- The earlier periodicity fix was local to each shard. To achieve true global randomness across the entire 10B-token dataset, I implemented a global indexing system that maps virtual indices to `(shard, position)` tuples.
-  - Each batch now samples from random positions across all shards
-  - This maintains efficient sequential reading within shards while achieving global randomness
-- You can see the implementation in the notebook [dataloader_global_shuffle.ipynb](play-nbs/dataloader_global_shuffle.ipynb).
-- This further improved validation loss to 3.005 and produced a much smoother loss curve (far less wiggly and jumpy).
-<p align="center">
-<img src="images/periodicity-fix-2.jpg" alt="Smoother loss curve after global shuffling" width="500">
-</p>
+![GPT-2 Implementations Comparison](images/gpt-2-implement-compare.png)
 
-> Note, there is some issue with the global shuffling as the training abruptly stops at around 18.25K steps just before the completion. I need to investigate this further in future.
+| Experiment | Min Validation Loss | Max HellaSwag Acc | Description |
+|------------|---------------------|-------------------|-------------|
+| gpt2-baseline | 3.065753 | 0.303724 | Original GPT-2 architecture |
+| gpt2-periodicity-fix | 3.063873 | 0.305517 | Fixed data loading periodicity |
+| gpt2-lr-inc | 3.021046 | 0.315475 | Increased learning rate by 3x and reduced warmup steps |
+| gpt2-global-datafix | 3.004503 | 0.316869 | Global shuffling with better indexing |
+| gpt2-rope | **2.987392** | **0.320155** | Replaced learned embeddings with RoPE |
+| gpt2-swiglu<sup>*</sup> | 3.031061 | 0.317467 | Replaced FFN with SwiGLU-FFN |
 
-#### 5. `gpt2-rope`: Rotary positional embeddings
-**Commit**: `2e339d1`
+- W&B: [garg-aayush/pre-training](https://wandb.ai/garg-aayush/pre-training/)
+- Dataset / checkpoints (hosted by upstream author): [dataset Drive folder](https://drive.google.com/drive/folders/1FGHKpY0_jJmSR_j7ki4oyoxK-fJgldgG?usp=sharing), [checkpoints Drive folder](https://drive.google.com/drive/folders/1S9mFDMG3ZPjA-JGdx_814T_NCVSjUJO-?usp=sharing)
+- ~10B tokens, 1 epoch, FineWeb-Edu; trained on 4× H100 80GB SXM (RunPod)
+- <sup>*</sup> `gpt2-swiglu` stopped early at ~15K steps
 
-- This was the first architectural change I made. I replaced learned positional embeddings with RoPE, which significantly improved performance.
-- Please see the implementation in [rope.ipynb](play-nbs/rope.ipynb) and notes in [RoPE.md](notes/RoPE.md).
-- For this experiment, the validation loss dropped to 2.987 and HellaSwag accuracy increased to 0.320.
+### Experiment details (upstream)
 
-#### 6. `gpt2-swiglu`: SwiGLU activation
-**Commit**: `b3dd4d8`
+#### 1. `gpt2-baseline`
 
-- Following trends in modern LLMs (LLaMA, PaLM), I experimented with replacing the standard FFN with SwiGLU-FFN.
-- Please see the implementation in [`swiglu.ipynb`](play-nbs/swiglu.ipynb).
-- This did not meet my expectations. The loss curve did not show faster convergence, so I stopped training early at ~15K steps to save compute.
-- I think at the 124M-parameter scale, SwiGLU is unable to provide a meaningful boost to the performance.
+Faithful GPT-2 (124M) reproduction following Karpathy's lecture: GELU, learned positional embeddings, pre-norm blocks. Val loss ~3.066.
 
+#### 2. `gpt2-periodicity-fix`
+
+Soft periodicity fix for data loading (shuffle documents within shards / shuffle shards). See [dataloader_periodicity_fix.ipynb](play-nbs/dataloader_periodicity_fix.ipynb).
+
+#### 3. `gpt2-lr-inc`
+
+More aggressive LR (3× max LR, shorter warmup). Val loss 3.021, HellaSwag 0.3154.
+
+#### 4. `gpt2-global-datafix`
+
+Global indexing over shards for broader randomness. See [dataloader_global_shuffle.ipynb](play-nbs/dataloader_global_shuffle.ipynb). Upstream notes a training stop ~18.25K steps needing investigation.
+
+#### 5. `gpt2-rope`
+
+Learned positional embeddings → RoPE. See [rope.ipynb](play-nbs/rope.ipynb) and [RoPE.md](notes/RoPE.md). Best reported run: val 2.987, HellaSwag 0.320.
+
+#### 6. `gpt2-swiglu`
+
+FFN → SwiGLU-style MLP. See [swiglu.ipynb](play-nbs/swiglu.ipynb). Stopped early; limited benefit at 124M in that run.
 
 ## Running the training
 
-- Make sure you have:
-    - PyTorch 2.8+ with CUDA support
-    - A [Weights & Biases](https://wandb.ai) account for logging (free tier works fine)
-- Install the required dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
-- Also, either download the training and validation dataset from [Google Drive](https://drive.google.com/drive/folders/1FGHKpY0_jJmSR_j7ki4oyoxK-fJgldgG?usp=sharing) or prepare it using [fineweb-modal.py](fineweb-modal.py).
+- PyTorch 2.8+ with CUDA; optional [Weights & Biases](https://wandb.ai) logging
+- `pip install -r requirements.txt`
+- Prepare data with [fineweb-modal.py](fineweb-modal.py) or use the upstream Drive dataset link above
+- Adjust paths / batch settings in `train_gpt2.py`, then:
 
-- Before running, you'll need to adjust a few parameters in `train_gpt2.py`:
-    ```python
-    wandb_project = "pre-training"     # your W&B project name
-    wandb_run_name = "gpt2-run"   # name for this specific run
-    data_root = "/workspace/shards"    # path to your prepared dataset shards
-    ckpt_dir = "/workspace/ckpt"       # where to save checkpoints
-    
-    # You might need to adjust some training parameters to match available GPU memory.
-    batch_size = 524288    # 2^19, ~0.5M tokens, matching GPT-3 124M model
-    B = 64                 # batch size
-    T = 1024                # sequence length
-    ```
-- Running the script:
-    ```bash
-    # single GPU training
-    python train_gpt2.py
+```bash
+python train_gpt2.py
+# or
+torchrun --nproc_per_node=4 train_gpt2.py
+# if NCCL P2P issues:
+NCCL_P2P_DISABLE=1 torchrun --nproc_per_node=4 train_gpt2.py
+```
 
-    # multi-GPU training (4 GPUs)
-    torchrun --nproc_per_node=4 train_gpt2.py
-
-    # If you encounter NCCL errors (common on consumer GPUs)
-    NCCL_P2P_DISABLE=1 torchrun --nproc_per_node=4 train_gpt2.py
-
-    # On 4xH100 SXM GPUs, 1 epoch training completes in <2 hrs.
-    ```
-- You can also check the commits listed above to run training for each experiment.
-    
-
+To check out a specific experiment revision, use the upstream commit links above in Aayush's repo—not this repo's history.
 
 ## Repository structure
 
 ```
-gpt-2/
-├── model.py                    # Core GPT-2 model implementation with improvements
-├── train_gpt2.py               # Training script with DDP support
-├── hellaswag.py                # HellaSwag evaluation implementation (taken from Andrej's repo)
-├── fineweb-modal.py            # Dataset preprocessing using Modal
-├── requirements.txt            # Project dependencies
-│
+├── model.py                    # GPT-2 model (+ RoPE / SwiGLU as in upstream)
+├── train_gpt2.py               # Training script with DDP (helpers from build-nanogpt)
+├── hellaswag.py                # From karpathy/build-nanogpt
+├── fineweb-modal.py            # FineWeb-Edu tokenization on Modal
+├── requirements.txt
+├── LICENSE                     # MIT (see file for third-party notes)
 ├── notes/
-│   ├── lecture_notes.md        # Detailed notes from Karpathy's video
-│   └── RoPE.md                 # Rotary Positional Embeddings explanation
-│
-├── play-nbs/                   # Experimental notebooks
-│   ├── dataloader_periodicity_fix.ipynb
-│   ├── dataloader_global_shuffle.ipynb  
-│   ├── rope.ipynb
-│   └── swiglu.ipynb
-│
-├── make-plots.ipynb            # Notebook for generating comparison plots
-├── load-hf-gpt2.ipynb          # Load and test Hugging Face GPT-2 model
-│
-├── data/                       # Training data
-│   └── input.txt               # Tiny Shakespeare for debugging
-│
-├── images/                     # Supporting images for notes and README
-│
-└── log/                        # Training logs
+│   ├── lecture_notes.md        # Notes from Karpathy's video (upstream)
+│   └── RoPE.md
+├── play-nbs/                   # Experiment notebooks (upstream)
+├── make-plots.ipynb
+├── load-hf-gpt2.ipynb
+├── data/input.txt              # Tiny Shakespeare (debugging)
+├── images/
+└── log/
 ```
 
+## License
 
-
+MIT — see [LICENSE](LICENSE). Compatible with Karpathy's MIT-licensed nanoGPT / build-nanogpt materials. Please keep upstream attribution when redistributing.
